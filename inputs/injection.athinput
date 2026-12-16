@@ -1,0 +1,198 @@
+# TDE stream injection, M_BH = 1e6 Msun.  Build with -D PROBLEM=injection.
+# Units: G = M_BH = c = 1.  Setup: docs/physics.md.
+
+<comment>
+problem   = TDE stream injection near the self-intersection point
+reference = Tejeda & Rosswog 2013, MNRAS 433, 1930 (TR13 potential)
+
+<job>
+basename = injection
+
+<units>
+length_cgs = 1.4770934e+11    # r_g
+mass_cgs   = 1.9891e+39       # M_BH
+time_cgs   = 4.9270606        # r_g/c
+
+<mesh>
+nghost = 2
+nx1    = 128
+x1min  = -4096.0
+x1max  = 4096.0
+ix1_bc = outflow
+ox1_bc = outflow
+
+nx2    = 128
+x2min  = -4096.0
+x2max  = 4096.0
+ix2_bc = outflow
+ox2_bc = outflow
+
+nx3    = 128
+x3min  = -4096.0
+x3max  = 4096.0
+ix3_bc = outflow
+ox3_bc = outflow
+
+<meshblock>
+nx1 = 32
+nx2 = 32
+nx3 = 32
+
+<mesh_refinement>
+refinement          = adaptive
+num_levels          = 8       # finest dx = 0.5
+ncycle_check        = 128
+refinement_interval = 128
+max_nmb_per_rank    = 1500    # one 40 GB GPU OOMs at ~1800
+
+<amr_criterion0>
+method = user
+
+# BH nest: |x| <= 2^(12-l) at level l
+<refined_region1>
+level = 1
+x1min = -2048.0
+x1max = 2048.0
+x2min = -2048.0
+x2max = 2048.0
+x3min = -2048.0
+x3max = 2048.0
+
+<refined_region2>
+level = 2
+x1min = -1024.0
+x1max = 1024.0
+x2min = -1024.0
+x2max = 1024.0
+x3min = -1024.0
+x3max = 1024.0
+
+<refined_region3>
+level = 3
+x1min = -512.0
+x1max = 512.0
+x2min = -512.0
+x2max = 512.0
+x3min = -512.0
+x3max = 512.0
+
+<refined_region4>
+level = 4
+x1min = -256.0
+x1max = 256.0
+x2min = -256.0
+x2max = 256.0
+x3min = -256.0
+x3max = 256.0
+
+<refined_region5>
+level = 5
+x1min = -128.0
+x1max = 128.0
+x2min = -128.0
+x2max = 128.0
+x3min = -128.0
+x3max = 128.0
+
+<refined_region6>
+level = 6
+x1min = -64.0
+x1max = 64.0
+x2min = -64.0
+x2max = 64.0
+x3min = -64.0
+x3max = 64.0
+
+<refined_region7>
+level = 7
+x1min = -32.0
+x1max = 32.0
+x2min = -32.0
+x2max = 32.0
+x3min = -32.0
+x3max = 32.0
+
+<refined_region8>             # injection site at start_time; recompute if the table changes
+level = 7
+initial_only = true
+x1min = -944.0
+x1max = -800.0
+x2min = -208.0
+x2max = -144.0
+x3min = -16.0
+x3max = 16.0
+
+<time>
+evolution  = dynamic
+integrator = rk2              # the excision ledger assumes rk2
+cfl_number = 0.4
+nlim       = -1
+start_time = 1.255039907173705e+05   # first table row
+tlim       = 2.0e6
+ndiag      = 1
+
+<hydro>
+eos         = ideal
+gamma       = 1.3333333333333333
+reconstruct = plm
+rsolver     = hllc
+dfloor      = 1.0e-28
+pfloor      = 1.0e-34
+fofc        = true
+
+<problem>
+user_srcs = true
+user_hist = true
+
+r_in    = 16.0                # excision radius, > 6
+bern    = 0.01                # atmosphere Bernoulli constant
+rho_atm = 1.0e-22             # atmosphere density at r_atm
+r_atm   = 100.0
+
+vceil   = 0.5                 # |v| cap [c]; still needed without LAT? (unverified)
+cs_ceil = 0.5                 # sound-speed cap [c]
+
+amr_level       = 7
+amr_rho_min     = 1.0e-16     # ~0.1 x the lowest stream density in the run
+amr_entropy_fac = 3.0         # cold-gas cut, in units of the stream entropy
+inj_lead        = 1500.0      # look-ahead [r_g/c] for the injection and SI boxes
+inj_pad         = 2.0
+si_pad          = 16.0
+tinj            = 2000.0      # must match the table's tinj
+
+inj_file = data/inj.ascii     # relative to the run directory
+H        = 5.0                # stream radius
+temp     = 1.0e5              # K, e = a_rad T^4
+
+<output1>
+file_type = hst
+dt        = 100.0             # must divide the rst dt (restart ledgers)
+
+<output2>
+file_type = bin
+variable  = hydro_w
+id        = hydro2dz
+dt        = 100.0
+slice_x3  = 0.0
+
+<output3>
+file_type = bin
+variable  = hydro_w
+id        = hydro2dy
+dt        = 100.0
+slice_x2  = 0.0
+
+<output4>
+file_type = bin
+variable  = hydro_w
+id        = hydro3d
+dt        = 10000.0
+
+<output5>
+file_type = rst
+id        = restart
+dt        = 10000.0
+
+<output6>
+file_type = log
+dcycle    = 100
